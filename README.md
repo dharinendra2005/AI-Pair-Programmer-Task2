@@ -34,9 +34,9 @@ This project was created for **Task 2 – Set Up an AI Pair Programmer** in an A
 
 No third-party Python packages are required. You only need Python 3 installed.
 
-1. **Clone or download the project folder** (after uploading to GitHub, or open the local folder `AI-Pair-Programmer-Task2`):
+1. **Clone or download the project folder** (or open the local folder `AI-Pair-Programmer-Task2`):
    ```bash
-   git clone <your-repository-url>
+   git clone https://github.com/dharinendra2005/AI-Pair-Programmer-Task2.git
    cd AI-Pair-Programmer-Task2
    ```
 2. **Verify Python is installed:**
