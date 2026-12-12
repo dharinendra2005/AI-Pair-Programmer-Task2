@@ -73,11 +73,97 @@ class TaskTracker:
             "completion_percentage": completion_percentage,
         }
 
+    def search_and_filter_tasks(
+        self,
+        keyword: str = "",
+        status: str | None = None,
+        min_minutes: int | None = None,
+        max_minutes: int | None = None,
+    ) -> list[dict]:
+        """Search tasks by keyword and filter by status and duration bounds."""
+        if not isinstance(keyword, str):
+            raise ValueError("Search keyword must be a text string.")
+        cleaned_keyword = keyword.strip().lower()
 
-def print_tasks(tasks: list[dict]) -> None:
+        normalized_status: str | None = None
+        if status is not None:
+            if not isinstance(status, str):
+                raise ValueError("Status filter must be 'pending', 'completed', or 'all'.")
+            candidate = status.strip().lower()
+            if candidate in ("", "all"):
+                normalized_status = None
+            elif candidate in ("pending", "completed"):
+                normalized_status = candidate
+            else:
+                raise ValueError("Status filter must be 'pending', 'completed', or 'all'.")
+
+        for label, bound in (("Minimum", min_minutes), ("Maximum", max_minutes)):
+            if bound is not None:
+                if isinstance(bound, bool) or not isinstance(bound, int):
+                    raise ValueError(f"{label} study minutes must be a whole number.")
+                if bound <= 0:
+                    raise ValueError(f"{label} study minutes must be greater than zero.")
+
+        if (
+            min_minutes is not None
+            and max_minutes is not None
+            and min_minutes > max_minutes
+        ):
+            raise ValueError("Minimum study minutes cannot exceed maximum study minutes.")
+
+        results: list[dict] = []
+        for task in self.tasks:
+            if cleaned_keyword and cleaned_keyword not in task["title"].lower():
+                continue
+            if normalized_status == "pending" and task["completed"]:
+                continue
+            if normalized_status == "completed" and not task["completed"]:
+                continue
+            if min_minutes is not None and task["minutes"] < min_minutes:
+                continue
+            if max_minutes is not None and task["minutes"] > max_minutes:
+                continue
+            results.append(task)
+        return results
+
+    def search_tasks(self, keyword: str) -> list[dict]:
+        """Search tasks whose titles contain the given keyword (case-insensitive)."""
+        return self.search_and_filter_tasks(keyword=keyword)
+
+    def filter_by_status(self, status: str) -> list[dict]:
+        """Filter tasks by status ('pending', 'completed', or 'all')."""
+        return self.search_and_filter_tasks(status=status)
+
+    def filter_by_duration(
+        self,
+        min_minutes: int | None = None,
+        max_minutes: int | None = None,
+    ) -> list[dict]:
+        """Filter tasks within inclusive minimum and/or maximum duration bounds."""
+        return self.search_and_filter_tasks(
+            min_minutes=min_minutes,
+            max_minutes=max_minutes,
+        )
+
+
+def parse_optional_positive_int(raw_value: str, field_name: str) -> int | None:
+    """Parse an optional positive integer CLI input; blank input returns None."""
+    cleaned = raw_value.strip()
+    if not cleaned:
+        return None
+    try:
+        value = int(cleaned)
+    except ValueError as exc:
+        raise ValueError(f"{field_name} must be a whole number.") from exc
+    if value <= 0:
+        raise ValueError(f"{field_name} must be greater than zero.")
+    return value
+
+
+def print_tasks(tasks: list[dict], empty_message: str = "No tasks found.") -> None:
     """Display tasks in a readable list format."""
     if not tasks:
-        print("No tasks found.")
+        print(empty_message)
         return
 
     for task in tasks:
@@ -101,6 +187,14 @@ def run_demo() -> None:
         f"({summary['completion_percentage']}%), "
         f"{summary['completed_minutes']}/{summary['total_minutes']} minutes completed."
     )
+
+    print("\n--- Search & Filter Demo (keyword='AI', status='pending') ---")
+    filtered = tracker.search_and_filter_tasks(keyword="AI", status="pending")
+    print_tasks(filtered, empty_message="No matching tasks found.")
+
+    print("\n--- Search & Filter Demo (keyword='Docker') ---")
+    no_match = tracker.search_tasks("Docker")
+    print_tasks(no_match, empty_message="No matching tasks found.")
 
 
 def main() -> None:
@@ -126,10 +220,11 @@ def main() -> None:
         print("2. Mark a task complete")
         print("3. Delete a task")
         print("4. View all tasks")
-        print("5. View summary")
-        print("6. Exit")
+        print("5. Search and filter tasks")
+        print("6. View summary")
+        print("7. Exit")
 
-        choice = input("Enter choice (1-6): ").strip()
+        choice = input("Enter choice (1-7): ").strip()
 
         if choice == "1":
             title = input("Task title: ")
@@ -157,17 +252,34 @@ def main() -> None:
         elif choice == "4":
             print_tasks(tracker.list_tasks())
         elif choice == "5":
+            keyword = input("Keyword (leave blank for any): ")
+            status_raw = input("Status (pending / completed / all, blank for any): ")
+            min_raw = input("Minimum minutes (leave blank for none): ")
+            max_raw = input("Maximum minutes (leave blank for none): ")
+            try:
+                min_minutes = parse_optional_positive_int(min_raw, "Minimum study minutes")
+                max_minutes = parse_optional_positive_int(max_raw, "Maximum study minutes")
+                matches = tracker.search_and_filter_tasks(
+                    keyword=keyword,
+                    status=status_raw,
+                    min_minutes=min_minutes,
+                    max_minutes=max_minutes,
+                )
+                print_tasks(matches, empty_message="No matching tasks found.")
+            except ValueError as err:
+                print(f"Error: {err}")
+        elif choice == "6":
             summary = tracker.get_summary()
             print(
                 f"Completed {summary['completed_tasks']} of {summary['total_tasks']} tasks "
                 f"({summary['completion_percentage']}%, "
                 f"{summary['completed_minutes']}/{summary['total_minutes']} min)."
             )
-        elif choice == "6":
+        elif choice == "7":
             print("Goodbye!")
             break
         else:
-            print("Invalid choice. Please enter a number from 1 to 6.")
+            print("Invalid choice. Please enter a number from 1 to 7.")
 
 
 if __name__ == "__main__":
