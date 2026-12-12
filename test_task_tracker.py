@@ -1,8 +1,10 @@
 """Unit tests for task_tracker.py."""
 
+import io
 import unittest
+from contextlib import redirect_stdout
 
-from task_tracker import TaskTracker
+from task_tracker import TaskTracker, parse_optional_positive_int, print_tasks
 
 
 class TestTaskTracker(unittest.TestCase):
@@ -80,6 +82,87 @@ class TestTaskTracker(unittest.TestCase):
     def test_get_summary_handles_empty_tracker_without_division_error(self) -> None:
         summary = self.tracker.get_summary()
         self.assertEqual(summary["completion_percentage"], 0.0)
+
+
+class TestTaskSearchAndFilter(unittest.TestCase):
+    """Verify Search and Filter functionality, empty results, and validation."""
+
+    def setUp(self) -> None:
+        self.tracker = TaskTracker()
+        t1 = self.tracker.add_task("Read AI pair programming basics", 25)
+        self.tracker.add_task("Practice reviewing AI code", 45)
+        t3 = self.tracker.add_task("Write Python unit tests", 20)
+        self.tracker.add_task("Review Git diff carefully", 60)
+        self.tracker.complete_task(t1["id"])
+        self.tracker.complete_task(t3["id"])
+
+    def test_search_tasks_by_keyword_is_case_insensitive(self) -> None:
+        matches = self.tracker.search_tasks("  ai  ")
+        self.assertEqual([t["id"] for t in matches], [1, 2])
+
+    def test_filter_by_pending_and_completed_status(self) -> None:
+        pending = self.tracker.filter_by_status("pending")
+        completed = self.tracker.filter_by_status("COMPLETED")
+        all_tasks = self.tracker.filter_by_status("all")
+
+        self.assertEqual([t["id"] for t in pending], [2, 4])
+        self.assertEqual([t["id"] for t in completed], [1, 3])
+        self.assertEqual(len(all_tasks), 4)
+
+    def test_filter_by_duration_bounds(self) -> None:
+        at_least_45 = self.tracker.filter_by_duration(min_minutes=45)
+        up_to_25 = self.tracker.filter_by_duration(max_minutes=25)
+        in_range = self.tracker.filter_by_duration(min_minutes=25, max_minutes=45)
+
+        self.assertEqual([t["id"] for t in at_least_45], [2, 4])
+        self.assertEqual([t["id"] for t in up_to_25], [1, 3])
+        self.assertEqual([t["id"] for t in in_range], [1, 2])
+
+    def test_combined_keyword_status_and_duration_filter(self) -> None:
+        matches = self.tracker.search_and_filter_tasks(
+            keyword="review",
+            status="pending",
+            min_minutes=40,
+            max_minutes=50,
+        )
+        self.assertEqual([t["id"] for t in matches], [2])
+
+    def test_empty_inputs_and_no_matching_tasks_output(self) -> None:
+        # Blank keyword and blank status return all tasks safely
+        self.assertEqual(
+            len(self.tracker.search_and_filter_tasks(keyword="   ", status="  ")),
+            4,
+        )
+
+        no_match = self.tracker.search_tasks("Kubernetes")
+        self.assertEqual(no_match, [])
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            print_tasks(no_match, empty_message="No matching tasks found.")
+        self.assertEqual(buf.getvalue().strip(), "No matching tasks found.")
+
+    def test_invalid_filter_values_raise_value_error(self) -> None:
+        with self.assertRaises(ValueError):
+            self.tracker.search_and_filter_tasks(keyword=123)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            self.tracker.filter_by_status("archived")
+        with self.assertRaises(ValueError):
+            self.tracker.filter_by_duration(min_minutes=0)
+        with self.assertRaises(ValueError):
+            self.tracker.filter_by_duration(max_minutes=-10)
+        with self.assertRaises(ValueError):
+            self.tracker.filter_by_duration(min_minutes=True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            self.tracker.filter_by_duration(min_minutes=50, max_minutes=20)
+
+    def test_parse_optional_positive_int(self) -> None:
+        self.assertIsNone(parse_optional_positive_int("   ", "Min"))
+        self.assertEqual(parse_optional_positive_int(" 30 ", "Min"), 30)
+        with self.assertRaises(ValueError):
+            parse_optional_positive_int("abc", "Min")
+        with self.assertRaises(ValueError):
+            parse_optional_positive_int("0", "Min")
 
 
 if __name__ == "__main__":
