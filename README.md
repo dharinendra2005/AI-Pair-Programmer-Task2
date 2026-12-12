@@ -61,10 +61,62 @@ python task_tracker.py
 ```
 
 ### 3. Run the Automated Unit Tests
-Verifies all 10 unit tests in `test_task_tracker.py`:
+Verifies all 17 unit tests (10 core + 7 search/filter tests) in `test_task_tracker.py`:
 ```bash
 python -m unittest test_task_tracker.py -v
 ```
+
+---
+
+## Task 13 – Search & Filter Feature (Agentic Development)
+
+Implemented on branch `feature/task-13-agent-feature` using **Google Antigravity** with a plan-first, diff-reviewed workflow.
+
+### Feature Description
+Users can now search and filter study tasks without modifying existing task management operations:
+- **Keyword Search (`search_tasks(keyword)`):** Case-insensitive substring search across task titles.
+- **Status Filter (`filter_by_status(status)`):** Filter by `"pending"`, `"completed"`, or `"all"`.
+- **Duration Filter (`filter_by_duration(min_minutes, max_minutes)`):** Filter tasks by inclusive minimum and/or maximum estimated study minutes.
+- **Combined Search & Filter (`search_and_filter_tasks(...)`):** Combine keyword, status, and duration bounds in a single query.
+- **Interactive CLI Option 5 (`Search and filter tasks`):** Prompts for optional keyword, status, and duration bounds, prints `"No matching tasks found."` when empty, and handles invalid inputs safely via `ValueError`.
+
+### How Search & Filters Work
+```python
+tracker.search_and_filter_tasks(
+    keyword="AI",
+    status="pending",
+    min_minutes=20,
+    max_minutes=45,
+)
+```
+All filters are validated first (`bool` values, non-positive durations, invalid status strings, and `min_minutes > max_minutes` raise `ValueError`) before scanning `tracker.tasks`.
+
+### Sample Output (`python task_tracker.py --demo`)
+```text
+=== Task & Study Tracker Demo ===
+[1] Read AI pair programming basics (25 min) - Done
+[2] Practice reviewing AI code suggestions (30 min) - Pending
+[3] Write unit tests (20 min) - Pending
+
+Summary: 1/3 tasks done (33.3%), 25/75 minutes completed.
+
+--- Search & Filter Demo (keyword='AI', status='pending') ---
+[2] Practice reviewing AI code suggestions (30 min) - Pending
+
+--- Search & Filter Demo (keyword='Docker') ---
+No matching tasks found.
+```
+
+### Task 13 Artifacts
+- [`TASK13_IMPLEMENTATION_PLAN.md`](./TASK13_IMPLEMENTATION_PLAN.md) — Development plan written before implementation.
+- [`TASK13_CHANGES.patch`](./TASK13_CHANGES.patch) — Actual Git diff patch of `task_tracker.py` and `test_task_tracker.py`.
+- [`TASK13_DIFF_REVIEW.md`](./TASK13_DIFF_REVIEW.md) — Diff review, before/after explanations, and regression check.
+- [`TASK13_REVIEW_NOTES.md`](./TASK13_REVIEW_NOTES.md) — Honest reflection on agentic workflow and human review.
+
+### What I Learned (Task 13)
+1. **Plan before coding:** Writing an implementation plan first keeps agentic edits focused and prevents unrelated changes.
+2. **Diff review catches subtle edge cases:** Inspecting the patch ensures backward compatibility (`print_tasks` default parameter) and strict input validation (`bool` vs `int`).
+3. **Tests confirm zero regressions:** Running all 17 `unittest` cases proves existing functionality still works identically.
 
 ---
 
